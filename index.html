@@ -199,16 +199,28 @@ var currentSearch = '';
 
 // ── Load data ────────────────────────────────────────────────
 async function loadData() {
+  var listEl = document.getElementById('speciesList');
+  if (listEl) listEl.innerHTML =
+    '<div class="loading-state"><div class="no-results-icon">🎣</div><p>Loading species…</p></div>';
   try {
     const [specRes, regRes, closureRes] = await Promise.all([
       db.from('species').select('*').order('name'),
       db.from('regulations').select('*'),
       db.from('emergency_closures').select('*').eq('is_active', true)
     ]);
+
+    // Backend unreachable / errored — show a clear message + Retry
+    // instead of a silent empty list. Distinguished from a genuine
+    // empty result (data: [], error: null), which renderList() handles.
+    if (supaFailed(specRes) || supaFailed(regRes)) {
+      renderBackendError(listEl, loadData);
+      return;
+    }
+
     allSpecies = specRes.data || [];
     allRegulations = regRes.data || [];
 
-    if (closureRes.data && closureRes.data.length > 0) {
+    if (!supaFailed(closureRes) && closureRes.data.length > 0) {
       var banner = document.getElementById('alertBanner');
       var txt = document.getElementById('alertText');
       banner.style.display = 'flex';
@@ -219,8 +231,7 @@ async function loadData() {
     }
     renderList();
   } catch(e) {
-    document.getElementById('speciesList').innerHTML =
-      '<div class="no-results"><div class="no-results-icon">⚠️</div><p>Could not load data. Check your connection.</p></div>';
+    renderBackendError(listEl, loadData);
   }
 }
 

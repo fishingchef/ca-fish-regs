@@ -8,6 +8,53 @@ const SUPABASE_ANON_KEY = 'sb_publishable_3Lh4gmjt2Wvvp0u76qqkrQ_3h-DqVwY';
 const { createClient } = supabase;
 const db = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
+// ── Backend availability helpers ─────────────────────────────
+// Used across pages to give a clear "backend unavailable" state
+// instead of a silent blank screen when Supabase is unreachable
+// (paused project, DNS failure, network error, timeout).
+//
+// supaFailed(res): true when a supabase-js response indicates the
+// backend errored or is unreachable — as opposed to a genuine empty
+// result. supabase-js returns { data, error }: a network/DNS/timeout
+// failure surfaces as a non-null `error` (and null `data`), while a
+// successful-but-empty query returns { data: [], error: null }.
+// Pass a caught exception (or nothing) to treat it as a failure too.
+function supaFailed(res) {
+  if (!res) return true;             // client threw / undefined
+  if (res.error) return true;        // network, RLS, or query error
+  if (res.data == null) return true; // null data without error = abnormal
+  return false;                      // data present (array, even empty) = ok
+}
+
+// renderBackendError(el, onRetry, opts): paint a friendly, on-brand
+// "can't reach the server" state into `el`. If `onRetry` is provided,
+// a Retry button re-runs it. opts: { title, message }.
+function renderBackendError(el, onRetry, opts) {
+  if (!el) return;
+  opts = opts || {};
+  var title = opts.title || "Can't reach the server";
+  var message = opts.message ||
+    "We couldn't load this right now. Please try again in a few minutes.";
+  var showRetry = typeof onRetry === 'function';
+  el.innerHTML =
+    '<div style="padding:40px 20px;text-align:center;color:var(--text-muted,#5a6473)">' +
+      '<div style="font-size:48px;margin-bottom:12px">📡</div>' +
+      '<h3 style="font-family:\'Unbounded\',sans-serif;font-size:15px;font-weight:700;' +
+        'color:var(--text,#1a1a2e);margin-bottom:6px">' + title + '</h3>' +
+      '<p style="font-size:13px;line-height:1.5;max-width:280px;margin:0 auto 16px">' +
+        message + '</p>' +
+      (showRetry
+        ? '<button type="button" class="fs-retry-btn" style="padding:10px 24px;' +
+          'background:var(--ocean,#0a3d62);color:#fff;border:none;border-radius:10px;' +
+          'font-family:inherit;font-size:14px;font-weight:500;cursor:pointer">Retry</button>'
+        : '') +
+    '</div>';
+  if (showRetry) {
+    var btn = el.querySelector('.fs-retry-btn');
+    if (btn) btn.addEventListener('click', function() { onRetry(); });
+  }
+}
+
 // ── Region config ───────────────────────────────────────────
 const REGION_CONFIG = {
   california: { name: 'California', admin1: 'California', country_code: 'US', bbox: { minLat: 32.5, maxLat: 42.0, minLng: -124.5, maxLng: -114.1 } },
