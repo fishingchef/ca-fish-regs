@@ -179,12 +179,17 @@ function switchTab(tab) {
 }
 
 async function loadMyCatches(user) {
-  document.getElementById('catchFeed').innerHTML = '<div class="loading-state"><div class="spinner"></div><div>Loading your catches…</div></div>';
-  var { data, error } = await db.from('catch_logs').select('*').eq('user_id', user.id).order('caught_at', { ascending: false });
-  if (error) { document.getElementById('catchFeed').innerHTML = '<div class="empty-state"><div class="empty-icon">⚠️</div><p>Could not load catches.</p></div>'; return; }
-  catches = data || [];
-  renderStats(catches);
-  renderMyCatches(catches);
+  var feed = document.getElementById('catchFeed');
+  feed.innerHTML = '<div class="loading-state"><div class="spinner"></div><div>Loading your catches…</div></div>';
+  try {
+    var res = await db.from('catch_logs').select('*').eq('user_id', user.id).order('caught_at', { ascending: false });
+    if (supaFailed(res)) { renderBackendError(feed, function() { loadMyCatches(user); }); return; }
+    catches = res.data || [];
+    renderStats(catches);
+    renderMyCatches(catches);
+  } catch(e) {
+    renderBackendError(feed, function() { loadMyCatches(user); });
+  }
 }
 
 function renderStats(data) {
@@ -209,10 +214,16 @@ function renderMyCatches(data) {
 }
 
 async function loadCommunity() {
-  document.getElementById('catchFeed').innerHTML = '<div class="loading-state"><div class="spinner"></div><div>Loading community catches…</div></div>';
-  var { data, error } = await db.from('catch_logs').select('*').eq('is_public', true).order('caught_at', { ascending: false }).limit(50);
-  if (error) { document.getElementById('catchFeed').innerHTML = '<div class="empty-state"><div class="empty-icon">🌐</div><p>Could not load community feed.</p></div>'; return; }
-  community = data || [];
+  var feed = document.getElementById('catchFeed');
+  feed.innerHTML = '<div class="loading-state"><div class="spinner"></div><div>Loading community catches…</div></div>';
+  try {
+    var res = await db.from('catch_logs').select('*').eq('is_public', true).order('caught_at', { ascending: false }).limit(50);
+    if (supaFailed(res)) { renderBackendError(feed, loadCommunity); return; }
+    community = res.data || [];
+  } catch(e) {
+    renderBackendError(feed, loadCommunity);
+    return;
+  }
   communityFiltered = [];
 
   if (community.length) {

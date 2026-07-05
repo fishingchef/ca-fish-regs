@@ -283,8 +283,23 @@ document.addEventListener('fsa:authchange', function(e) {
 
 // ── Load species list ──────────────────────────────────────────
 async function loadSpecies() {
-  var { data } = await db.from('species').select('id, name, scientific_name').order('name');
-  speciesData = data || [];
+  try {
+    var res = await db.from('species').select('id, name, scientific_name').order('name');
+    if (supaFailed(res)) throw new Error('backend unavailable');
+    speciesData = res.data || [];
+  } catch(e) {
+    // Backend down — don't halt form init. Warn near the species field
+    // so the user knows why the picker is empty, and let them retry.
+    speciesData = [];
+    var dd = document.getElementById('speciesDropdown');
+    if (dd) {
+      dd.innerHTML = '<div style="padding:12px 14px;font-size:13px;color:var(--text-muted,#5a6473)">' +
+        "Can't reach the server — species search is unavailable. " +
+        '<a href="#" onclick="loadSpecies();return false" style="color:var(--ocean,#0a3d62)">Retry</a></div>';
+      dd.classList.add('open');
+    }
+    return;
+  }
 
   // Edit mode — load existing catch and pre-fill all fields
   if (editCatchId) {
