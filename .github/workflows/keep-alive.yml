@@ -1,0 +1,23 @@
+name: Keep Alive
+
+on:
+  schedule:
+    # Every 5 days at 08:00 UTC
+    - cron: '0 8 */5 * *'
+  workflow_dispatch:
+
+jobs:
+  keep-alive:
+    name: Keep Alive Ping
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ping URLs (keep-alive, never fails on non-200)
+        run: |
+          for url in \
+            "https://fishsmarter.app" \
+            "https://fishsmarter.app/forecast.html"; do
+            code=$(curl -s -o /dev/null -w "%{http_code}" --max-time 30 "$url" || echo "000")
+            echo "$url -> $code"
+          done
+          # Keep-alive only: always succeed regardless of status codes
+          exit 0
